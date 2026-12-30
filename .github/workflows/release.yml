@@ -1,4 +1,4 @@
-# Sends a new version to CurseForge.
+# Sends a new version to CurseForge, then adds it to the Releases page on GitHub.
 # It runs when main changes, and uploads only if PrettyFast.toc has a version that was not released before.
 # So: only put a new version on main when it should go out to players.
 name: Release
@@ -81,3 +81,16 @@ jobs:
         env:
           TAG: ${{ steps.check.outputs.tag }}
         run: git push origin "refs/tags/$TAG"
+
+      - name: Add it to the Releases page
+        if: steps.check.outputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          {
+            cat RELEASE_NOTES.md
+            printf '\n---\n\n**To install:** close the game, download **PrettyFast.zip** below, and put the `PrettyFast` folder from inside it in `World of Warcraft/_forever_/Interface/AddOns/`. Or [get it on CurseForge](https://www.curseforge.com/wow/addons/pretty-fast-auto-fps-graphics).\n'
+          } > "$RUNNER_TEMP/notes.md"
+          cp .release/PrettyFast-*.zip "$RUNNER_TEMP/PrettyFast.zip"
+          gh release create "$TAG" "$RUNNER_TEMP/PrettyFast.zip" --verify-tag --latest --title "Pretty Fast $TAG" --notes-file "$RUNNER_TEMP/notes.md"
