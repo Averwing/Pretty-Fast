@@ -1,0 +1,83 @@
+# Sends a new version to CurseForge.
+# It runs when main changes, and uploads only if PrettyFast.toc has a version that was not released before.
+# So: only put a new version on main when it should go out to players.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the version
+        id: check
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+        run: |
+          version=$(sed -n 's/^## Version: *//p' PrettyFast.toc | tr -d '\r ')
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::PrettyFast.toc has no proper version number"; exit 1
+          fi
+          if [ -n "$(git tag -l "v$version")" ]; then
+            echo "v$version was already released. Nothing to do."
+            echo "tag=" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if ! grep -q "^## v$version\b" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no notes for v$version"; exit 1
+          fi
+          if ! grep -q '^## X-Curse-Project-ID: *[0-9]' PrettyFast.toc; then
+            echo "::error::PrettyFast.toc has no CurseForge project ID"; exit 1
+          fi
+          if [ -z "$CF_API_KEY" ]; then
+            echo "::error::The CF_API_KEY secret is missing"; exit 1
+          fi
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Take only this version's notes
+        if: steps.check.outputs.tag != ''
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+        run: |
+          # everything under this version's heading, up to the next version, without the "Release name" line
+          awk -v tag="$TAG" '
+            { sub(/\r$/, "") }
+            /^## / { on = ($2 == tag); next }
+            on && /^\*\*Release name:/ { next }
+            on && (started || NF) { started = 1; print }
+          ' CHANGELOG.md > RELEASE_NOTES.md
+          if ! grep -q '[^[:space:]]' RELEASE_NOTES.md; then
+            echo "::error::The notes for $TAG are empty"; exit 1
+          fi
+          cat RELEASE_NOTES.md
+
+      - name: Upload to CurseForge
+        if: steps.check.outputs.tag != ''
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          TAG: ${{ steps.check.outputs.tag }}
+          skip_invalid: "true" # keeps the spaces in the release name
+        run: |
+          git clone -q --depth 1 --branch v2 https://github.com/BigWigsMods/packager "$RUNNER_TEMP/packager"
+          git tag "$TAG"
+          # the packager uploads only for tags, so tell it which one this is
+          GITHUB_REF="refs/tags/$TAG" GITHUB_REF_NAME="$TAG" \
+            bash "$RUNNER_TEMP/packager/release.sh" -g forever -n "PrettyFast-{project-version}:Pretty Fast {project-version}"
+
+      - name: Remember that it was released
+        if: steps.check.outputs.tag != ''
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+        run: git push origin "refs/tags/$TAG"
