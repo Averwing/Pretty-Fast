@@ -1,5 +1,11 @@
 # Pretty Fast - Changelog
 
+## v1.0.6
+
+**Release name:** Pretty Fast v1.0.6
+
+- Zones that had plenty of FPS to spare on your last visit now start at full detail, grass included, right behind the loading screen. Before, some started with an old, lowered look and climbed back while you played.
+
 ## v1.0.5
 
 **Release name:** Pretty Fast v1.0.5

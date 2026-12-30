@@ -680,12 +680,38 @@ local function remember()
 	end
 end
 
+-- A zone that ran far above its target last time starts at full detail: a lowered look kept from an earlier visit
+-- would only climb back in plain sight. The speed test knows what full detail costs at most on this computer.
+local function freshStart(here, room)
+	if E.kind ~= "world" or CAPITAL[here] or not db.speed or (db.speed.high or 0) < 5 then return end
+	local target = E.Target()
+	local cost = max(1.15, (db.speed.low or 0) / db.speed.high)
+	local fps = room * target / cost
+	if fps < target * 1.2 * spareRoom() or fps < max(target, 60) * .85 then return end
+	local list = {}
+	for _, s in ipairs(ns.LADDER) do
+		local depth = E.depth[s.key] or 0
+		if usable(s) and depth > 0 then list[#list + 1] = { s = s, from = depth, to = 0 } end
+	end
+	return list
+end
+
 -- Behind a loading screen: what this place had room for last time comes back now.
 local function hiddenRaise(here)
 	local room = here and db.room[here]
-	if not room or not E.Steady() then return end
-	db.room[here] = nil
+	if not room then return end
 	local hold = db.hold[here] or 0
+	local fresh = hold == 0 and freshStart(here, room)
+	if fresh then
+		db.room[here] = nil
+		if #fresh > 0 then
+			apply(fresh)
+			note("full detail behind a loading screen", fresh)
+		end
+		return
+	end
+	if not E.Steady() then return end
+	db.room[here] = nil
 	if hold > 0 then db.hold[here] = hold - 1 return end
 	local target = E.Target()
 	room = room * target / goalFor(room * target, target)
