@@ -70,6 +70,9 @@ jobs:
           TAG: ${{ steps.check.outputs.tag }}
           skip_invalid: "true" # keeps the spaces in the release name
         run: |
+          # a pasted secret often ends in a line break, which breaks the upload
+          CF_API_KEY=$(printf %s "$CF_API_KEY" | tr -d '[:space:]'); export CF_API_KEY
+          echo "::add-mask::$CF_API_KEY"
           git clone -q --depth 1 --branch v2 https://github.com/BigWigsMods/packager "$RUNNER_TEMP/packager"
           git tag "$TAG"
           # the packager uploads only for tags, so tell it which one this is
