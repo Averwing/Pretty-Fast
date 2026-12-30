@@ -206,6 +206,7 @@ local function onPath()
 	local now = GetTime()
 	if now < pathLook then return nearPath end
 	pathLook = now + .2
+	local was = nearPath
 	nearPath = false
 	local ok, x, y, world = pcall(standing)
 	if not (ok and x) then return false end
@@ -215,7 +216,7 @@ local function onPath()
 		walked = walked + 1
 		gap = 0
 	end
-	nearPath = walking or gap <= WIDE
+	nearPath = walking or gap <= WIDE + (was and 8 or 0)     -- a little further to leave than to enter, so the edge does not blink
 	return nearPath
 end
 
@@ -288,7 +289,7 @@ local function lightTick(dt)
 	lightClock = 0
 	local now, dark = GetTime(), tooDark()
 	-- Between two dark corners it stays on for a moment. In the open it goes off right away.
-	if dark then darkUntil = now + (nearPath and 1.5 or 4) elseif lit > 0 and underTheSky() then darkUntil = min(darkUntil, now) end
+	if dark then darkUntil = now + (nearPath and .5 or 4) elseif lit > 0 and underTheSky() then darkUntil = min(darkUntil, now) end
 	if not dark then leaveAlone = leaveAlone and now < darkUntil end
 	local on = (dark or now < darkUntil and lit > 0 and ns.db.enabled and ns.db.lightUp) and not leaveAlone
 	-- Moved a slider themselves, or another addon did: theirs stays.
@@ -385,7 +386,18 @@ local function swept(how, before, detail)
 		ns.sweptAt = now
 	end
 	local log = ns.db.log
-	log[#log + 1] = string.format("%s addon memory tidied %s, %d to %d MB, %s", date("%H:%M:%S"), how, inMB(before), inMB(base), detail)
+	-- This happens every few minutes. One line that counts leaves room for the changes you can see.
+	local times = 1
+	for i = #log, max(1, #log - 5), -1 do
+		if log[i]:find("addon memory tidied", 1, true) then
+			times = (tonumber(log[i]:match("%((%d+) times")) or 1) + 1
+			table.remove(log, i)
+			break
+		end
+	end
+	log[#log + 1] = string.format("%s addon memory tidied %s, %d to %d MB, %s%s", date("%H:%M:%S"), how, inMB(before), inMB(base), detail,
+		times > 1 and " (" .. times .. " times)" or "")
+	while #log > 60 do table.remove(log, 1) end
 	if ns.tidyAsked then
 		ns.tidyAsked = nil
 		ns.Print(string.format("tidied up: %d MB before, %d MB now. What is left is in use by your addons.", inMB(before), inMB(base)))

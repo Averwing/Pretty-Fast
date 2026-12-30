@@ -178,8 +178,9 @@ local function note(why, list, undo)
 		if i > 6 then parts[#parts + 1] = "+" .. (#list - 6) break end
 		parts[#parts + 1] = move.s.name .. " " .. (undo and move.to or move.from) .. ">" .. (undo and move.from or move.to)
 	end
-	db.log[#db.log + 1] = string.format("%s %s: %s at %d FPS (target %d). %s", date("%H:%M:%S"), E.kind or "?", why,
-		(E.fps or 0) + .5, E.Target(), table.concat(parts, ", "))
+	local speed = why:find("loading") and "" or string.format(" at %d FPS", (E.fps or 0) + .5)     -- a loading screen has no FPS
+	db.log[#db.log + 1] = string.format("%s %s: %s%s (target %d). %s", date("%H:%M:%S"), E.kind or "?", why,
+		speed, E.Target(), table.concat(parts, ", "))
 	while #db.log > 60 do table.remove(db.log, 1) end
 end
 

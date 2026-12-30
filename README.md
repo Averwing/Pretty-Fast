@@ -13,7 +13,7 @@ For World of Warcraft: Forever (1.60.1). Max graphics when you can. Max FPS when
 - `/pf path` learns a dark path: type it, walk the path, type it again. Only the path is lit, not the whole area. `/pf path forget` forgets them.
 - `/pf on`, `off`, `max`, `status`. `/pf log` shows the latest graphics changes.
 
-The first time you log in, Zippy introduces himself. If another graphics addon is on, he asks about that first. Nothing changes until you press "Let's fly!". Then he runs a short speed test, so stand still for about a minute. A bar shows how far it is. `/pf welcome` shows the introduction again.
+The first time you log in, Zippy introduces himself. If another graphics addon is on, he asks about that first. Nothing changes until you press "Let's fly!". Then he runs a short speed test, so stand still for about a minute. A bar shows how far it is. When it is done, a short page shows how to use him. `/pf welcome` shows both again.
 
 ## Important: your settings
 **Pretty Fast changes most of your graphics settings when you log in.** It backs them up first, including hidden settings you may have tweaked through the console.

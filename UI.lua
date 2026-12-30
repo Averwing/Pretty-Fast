@@ -273,7 +273,7 @@ local function buildWelcome()
 	zippy:SetScript("OnClick", function() bubble.text:SetText(ns.Line("poke")) end)
 	for i, words in ipairs({
 		"I run the game at maximum graphics, down to every last blade of grass.",
-		"When a fight gets heavy, I ease things down just enough to keep it smooth. Then all the pretty comes back.",
+		"When FPS drops, I ease things down just enough, in group fights only after the pull. Then all the pretty comes back.",
 		"First, a quick speed test. Stand still for about a minute after you press the button.",
 	}) do
 		local y = -206 - (i - 1) * 46
@@ -317,7 +317,7 @@ local function buildWelcome()
 			if t >= 1 then
 				leaving = nil
 				welcome:Hide()
-				db.welcomed, db.enabled = true, true
+				db.welcomed, db.enabled, db.tour = true, true, true
 				E.Start(true)
 				ns.UpdateUI()
 			end
@@ -336,6 +336,48 @@ function ns.Welcome()
 	if not welcome then buildWelcome() end
 	welcome:Show()
 	ns.Front(welcome)
+end
+
+-- The second page of the welcome: how to use him. Comes once, when the first speed test is done.
+local tips, tipsAt
+function ns.Tips()
+	if not tips then
+		tips = ns.Window("PrettyFastTips", "Welcome", 560, 470, 1008 / 1024, 846 / 1024)
+		local face = ns.Face(tips, 178, true)
+		face:SetPoint("TOPLEFT", 16, -20)
+		face:SetFrameLevel(tips:GetFrameLevel() + 10)
+		ns.Pose(face, "happy")
+		local bubble = ns.Bubble(tips, 320, 52, 15)
+		bubble:SetPoint("TOPLEFT", 204, -110)
+		bubble.text:SetText("All set! Here is how we work together.")
+		for i, line in ipairs({
+			{ "Pick your FPS", "Type /pf and press -5 or +5. I do the rest, all by myself." },
+			{ "Do you stream?", "Tick Streaming. I stay off your screen and leave power for your video." },
+			{ "Still slow?", "The Addons page shows which addons cost you FPS and memory." },
+			{ "All commands", "Type /pf help. It also lists dark places, photo mode and more." },
+		}) do
+			local y = -206 - (i - 1) * 48
+			ns.Text(tips, 18, ns.GOLD, 34, y, line[1], true)
+			ns.Text(tips, 14, ns.CREAM, 34, y - 23, line[2])
+		end
+		ns.Button(tips, 170, 100, -412, "Show me the window", function() tips:Hide() ns.Open() end)
+		ns.Button(tips, 170, 290, -412, "Got it!", function() tips:Hide() end, nil, true)
+	end
+	tips:Show()
+	ns.Front(tips)
+end
+
+local function tour()
+	if not db.tour then return end
+	local now = GetTime()
+	if not db.enabled or E.test or InCombatLockdown() or welcome and welcome:IsShown() or not (db.speed or (db.tries or 0) >= 3) then
+		tipsAt = nil
+		return
+	end
+	tipsAt = tipsAt or now + (progress:IsShown() and 5 or 1)
+	if now < tipsAt then return end
+	tipsAt, db.tour = nil, nil
+	ns.Tips()
 end
 
 local function buildToast()
@@ -589,6 +631,7 @@ function ns.UpdateUI()
 	ns.ShowMood()
 	ns.Watch()
 	progress.Watch()
+	tour()
 	if toast:IsShown() and (GetTime() > (toast.till or 0) or InCombatLockdown()) then toast:Hide() end
 	-- The big number is right now. Its color goes by the average, so it does not blink at every dip.
 	local live, average, target = E.fps or 0, E.Average(), E.Target()
@@ -677,7 +720,8 @@ local COMMANDS = {
 	{ "/pf light 1", "How bright, 1 to 5" }, { "/pf path", "Teach Zippy a dark path: type it, walk, type it again" },
 	{ "/pf tidy", "Clear unused addon memory" }, { "/pf photo", "Everything at maximum for 30 seconds" },
 	{ "/pf stream", "Streaming mode on or off" }, { "/pf addons", "Addons that slowed you down" }, { "/pf report", "Your last fights" },
-	{ "/pf overlay", "Check what your overlays cost" }, { "/pf uninstall", "Put your settings back and switch the addon off" },
+	{ "/pf overlay", "Check what your overlays cost" }, { "/pf welcome", "Meet Zippy again and see how it all works" },
+	{ "/pf uninstall", "Put your settings back and switch the addon off" },
 }
 
 -- Pretty Fast's page in the game's own Options, under AddOns.

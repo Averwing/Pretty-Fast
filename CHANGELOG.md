@@ -5,6 +5,9 @@
 **Release name:** Pretty Fast v1.0.5
 
 - The big FPS number is live again and moves with your game. The average over the last minute stands right next to it.
+- New: a second welcome page shows new players how to use Pretty Fast, right after the first speed test. See it any time with /pf welcome.
+- The light on dark paths no longer blinks when you stand right at the edge of the path.
+- /pf log keeps a longer history: tidying up memory now takes one line that counts, instead of filling the whole list.
 
 ## v1.0.4
 
