@@ -3,6 +3,7 @@ local _, ns = ...
 local E = ns.Engine
 local max, min = math.max, math.min
 local window, readout, button, toast, warning, welcome, progress
+local tips, tipsAt, toured
 local db
 
 local STATUS = {
@@ -317,7 +318,7 @@ local function buildWelcome()
 			if t >= 1 then
 				leaving = nil
 				welcome:Hide()
-				db.welcomed, db.enabled, db.tour = true, true, true
+				db.welcomed, db.enabled, db.tour, toured = true, true, true, nil
 				E.Start(true)
 				ns.UpdateUI()
 			end
@@ -339,7 +340,6 @@ function ns.Welcome()
 end
 
 -- The second page of the welcome: how to use him. Comes once, when the first speed test is done.
-local tips, tipsAt
 function ns.Tips()
 	if not tips then
 		tips = ns.Window("PrettyFastTips", "Welcome", 560, 470, 1008 / 1024, 846 / 1024)
@@ -364,18 +364,20 @@ function ns.Tips()
 	end
 	tips:Show()
 	ns.Front(tips)
+	db.tour, db.tipsSeen = nil, true
 end
 
 local function tour()
-	if not db.tour then return end
+	if not db.tour or toured then return end
 	local now = GetTime()
-	if not db.enabled or E.test or InCombatLockdown() or welcome and welcome:IsShown() or not (db.speed or (db.tries or 0) >= 3) then
+	if not db.enabled or not E.running or E.test or E.photo or db.streaming or IsInInstance() or InCombatLockdown() or welcome and welcome:IsShown() or not (db.speed or (db.tries or 0) >= 3) then
 		tipsAt = nil
 		return
 	end
-	tipsAt = tipsAt or now + (progress:IsShown() and 5 or 1)
+	tipsAt = tipsAt or now + (db.tour == "missed" and 15 or progress:IsShown() and 5 or 1)
 	if now < tipsAt then return end
-	tipsAt, db.tour = nil, nil
+	-- Tried once per login. It only counts as seen when it really opened.
+	tipsAt, toured = nil, true
 	ns.Tips()
 end
 
@@ -769,6 +771,8 @@ end
 
 function ns.BuildUI()
 	db = ns.db
+	-- Before 1.0.7 this page never opened, so everyone who already flies with Zippy gets it once.
+	if db.welcomed and not db.tipsSeen then db.tour = db.tour or "missed" end
 	buildWindow()
 	buildReadout()
 	buildToast()

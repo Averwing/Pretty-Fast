@@ -1,5 +1,13 @@
 # Pretty Fast - Changelog
 
+## v1.0.8
+
+**Release name:** Pretty Fast v1.0.8
+
+- Fixed: a loading screen or a new zone during photo mode or a speed test made Zippy forget what the zone needs. The next visit could start at full graphics and low FPS.
+- The page that shows how to use Pretty Fast now opens once for everyone who missed it because of the error fixed in v1.0.7. It waits for a calm moment outside dungeons, and never comes up while Streaming is on.
+- Every update is now tested automatically before it is released: every window, every button and every command.
+
 ## v1.0.7
 
 **Release name:** Pretty Fast v1.0.7

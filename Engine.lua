@@ -670,7 +670,8 @@ end
 
 local function remember()
 	local copy = {}
-	for key, depth in pairs(E.depth) do
+	-- Photo mode and the speed test only borrow the graphics. What this place needs is the look from before them.
+	for key, depth in pairs(E.photo and E.photoDepth or E.test and E.test.before or E.depth) do
 		if depth > 0 then copy[key] = depth end
 	end
 	db.last = copy
@@ -730,6 +731,8 @@ end
 -- A new place starts with the look we already had: starting over at maximum would only flicker.
 local function arrive(load)
 	local here = place()
+	-- Neither goes on behind a loading screen, and their look must not come along.
+	if load then E.EndTest() E.EndPhoto() end
 	local moved = here ~= E.place
 	if moved or load then
 		if E.settled then remember() end

@@ -46,6 +46,12 @@ jobs:
           fi
           echo "tag=v$version" >> "$GITHUB_OUTPUT"
 
+      - name: Test every window, button and command
+        if: steps.check.outputs.tag != ''
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq lua5.1
+          lua5.1 tests/run.lua
+
       - name: Take only this version's notes
         if: steps.check.outputs.tag != ''
         env:
