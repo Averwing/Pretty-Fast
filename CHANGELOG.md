@@ -1,5 +1,11 @@
 # Pretty Fast - Changelog
 
+## v1.0.7
+
+**Release name:** Pretty Fast v1.0.7
+
+- Fixed: the second welcome page, the one that shows how to use Pretty Fast, gave an error after the first speed test instead of opening. If you missed it, type /pf welcome and press "Let's fly!".
+
 ## v1.0.6
 
 **Release name:** Pretty Fast v1.0.6
