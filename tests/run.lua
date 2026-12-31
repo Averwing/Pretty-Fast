@@ -297,6 +297,34 @@ for _, how in ipairs({ "photo", "test" }) do
 	end
 end
 
+-- Walking over a zone border: the game loads scenery and FPS dips for a moment. Nothing may change right then, and
+-- walking back and forth must not turn into flickering or teach one zone the look of the other.
+do
+	login() world.fps = 260 run(2) fly() run(200)
+	local lowered = {}
+	for _, s in ipairs(ns.LADDER) do lowered[s.key] = math.min(2, #s.steps) end
+	ns.db.places["m1428"] = lowered
+	local atBorder, before = 0, ns.Engine.writes or 0
+	for i = 1, 8 do
+		local was = ns.Engine.writes or 0
+		world.map = i % 2 == 1 and 1428 or 1429
+		event("ZONE_CHANGED_NEW_AREA")
+		world.fps = 70 run(4) world.fps = 260 run(4)
+		atBorder = atBorder + (ns.Engine.writes or 0) - was
+		run(12)
+	end
+	local whole = (ns.Engine.writes or 0) - before
+	if os.getenv("PF_SHOW") then realPrint("border: " .. atBorder .. " settings changed right at the border, " .. whole .. " in all, over 8 crossings") end
+	check(atBorder == 0, "graphics changed while walking over a zone border")
+	check(same(lowered, ns.db.places["m1428"]), "a short visit overwrote what a zone needs")
+	-- A zone that really is too slow still gets help soon after.
+	world.map = 1428 event("ZONE_CHANGED_NEW_AREA") world.fps = 60
+	local was = ns.Engine.writes or 0
+	run(45)
+	check((ns.Engine.writes or 0) > was, "a slow zone got no help after walking in")
+	world.fps, world.map = nil, 1429
+end
+
 -- Logging out puts every setting back, also in the middle of things.
 for _, m in ipairs({ "", "photo", "test", "overlay", "light" }) do
 	login() run(2) fly() run(100) slash(m) run(3) event("PLAYER_LOGOUT") restored("logout during /pf " .. m)

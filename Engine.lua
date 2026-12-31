@@ -7,6 +7,8 @@ local TICK = 0.5            -- length of one FPS sample, in seconds
 local LOW, SEVERE = 0.90, 0.65
 local REST = 30             -- seconds of peace after a change before anything comes back
 local SLUMP = 12            -- in cities and while streaming: seconds FPS must stay low before anything is lowered
+local BORDER = 12           -- seconds without changes after walking into another zone, while the game loads its scenery
+local STAY = 60             -- and how long a walk through must last before it says anything about what that zone needs
 local VISIT = 2             -- and how often that may happen before the next loading screen
 
 local GetCVar = C_CVar.GetCVar
@@ -656,6 +658,11 @@ function E.Tick(fps, spread)
 		end
 		return
 	end
+	-- Just walked over a zone border: this dip passes by itself, and following it is what flickers.
+	if now < (E.border or 0) then
+		E.status = "holding"
+		return clear()
+	end
 	decide(now)
 end
 
@@ -675,7 +682,7 @@ local function remember()
 		if depth > 0 then copy[key] = depth end
 	end
 	db.last = copy
-	if E.place then
+	if E.place and not (E.walkedIn and GetTime() - E.walkedIn < STAY) then
 		db.places[E.place] = copy
 		if calmFps then db.room[E.place] = calmFps / E.Target() end
 	end
@@ -751,8 +758,16 @@ local function arrive(load)
 			if top[2] <= 0 then db.lushTop[here] = nil end      -- time to try again
 		end
 		local kind = E.Kind()
-		if load then E.lush = kind == "world" and db.push and here and db.lush[here] or 0
-		elseif E.lush > 0 then setLush((kind == "city" or CAPITAL[here or ""]) and 0 or min(E.lush, top and top[1] or LUSHEST), "new place") end
+		-- On foot the grass stays as it is: changing it at the border is plain to see. If it is too much here, it goes later.
+		if load then E.lush = kind == "world" and db.push and here and db.lush[here] or 0 end
+	end
+	if load then E.walkedIn, E.border = nil, nil
+	elseif moved then
+		-- FPS from two different zones cannot be compared, so a change still being measured simply stays.
+		pending = nil
+		E.walkedIn = GetTime()
+		if E.walkedIn >= (E.border or 0) then E.border = E.walkedIn + BORDER end
+		clear()
 	end
 	E.settled = true
 	local known = here and db.places[here]
@@ -768,9 +783,6 @@ local function arrive(load)
 		hiddenRaise(here)
 		for _, s in ipairs(ns.LADDER) do want(s) end
 		flush()
-	elseif moved and known and not E.Steady() then
-		-- On foot into a place known to be heavy: one change now instead of a slump first.
-		E.Prepare(known)
 	end
 end
 

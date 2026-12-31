@@ -1,5 +1,12 @@
 # Pretty Fast - Changelog
 
+## v1.0.9
+
+**Release name:** Pretty Fast v1.0.9
+
+- Fixed: graphics could jump when you walked or flew from one zone into the next, and again when you went back. Zippy now leaves the picture alone at the border while the game loads the new zone, and only helps if FPS stays low after that.
+- Fixed: passing through a zone for a moment could make him remember the wrong look for it.
+
 ## v1.0.8
 
 **Release name:** Pretty Fast v1.0.8
