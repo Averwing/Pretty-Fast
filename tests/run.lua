@@ -94,6 +94,7 @@ function GetAddOnMemoryUsage(i) return i * 5000 + now * i end
 function debugprofilestop() return os.clock() * 1000 end
 function strtrim(s) return (s:gsub("^%s+", ""):gsub("%s+$", "")) end
 date = os.date
+time = os.time
 SlashCmdList = {}
 Enum = { AddOnProfilerMetric = { RecentAverageTime = 1, SessionAverageTime = 2 } }
 C_AddOnProfiler = { IsEnabled = function() return true end, GetOverallMetric = function() return 4 end,
@@ -258,15 +259,53 @@ end
 local count = 0
 for _, b in ipairs({ unpack(all) }) do if b.button then press(b) count = count + 1 run(.2) end end
 check(count > 50, "only " .. count .. " buttons were found")
-for _, m in ipairs({ "", "help", "?", "90", "0", "-5", "9999", "light", "light", "light 3", "light 0", "path", "path", "path forget", "tidy", "photo", "stream", "stream",
+for _, m in ipairs({ "", "help", "?", "90", "0", "-5", "9999", "light", "light", "light 3", "light 0", "path", "path", "path forget", "costume", "tidy", "photo", "stream", "stream",
 	"addons", "report", "overlay", "welcome", "allow", "log", "status", "max", "off", "on", "auto", "test", "nonsense", "  HELP " }) do slash(m) run(1) end
 event("GLOBAL_MOUSE_DOWN") GameMenuFrame:Show() GameMenuFrame:Hide() run(1)
 try("options page", function() ns.page:Show() ns.page:Hide() end)
 
 -- Every line Zippy can say.
 login({ enabled = true, welcomed = true, speed = { high = 60, low = 90, tuned = 70, beauty = 80 } })
-for _, what in ipairs({ "slow", "target", "targetHigh", "targetLow", "kill", "early", "wipe", "level", "party", "fast", "steady" }) do
+for _, what in ipairs({ "slow", "target", "targetHigh", "targetLow", "kill", "early", "wipe", "level", "party", "over", "fast", "steady" }) do
 	try("line " .. what, function() ns.Say(what, 5) end)
+end
+
+-- Holidays: the right one on the right day, the costume on and off again, and every line fits.
+for day, want in pairs({ ["2027-1-1"] = "newyear", ["2027-1-2"] = "winter", ["2027-1-3"] = "none", ["2027-2-4"] = "none", ["2027-2-5"] = "lunar",
+	["2027-2-13"] = "lunar", ["2027-2-14"] = "love", ["2027-2-20"] = "lunar", ["2027-2-21"] = "none", ["2028-1-26"] = "lunar", ["2028-2-10"] = "love",
+	["2027-3-28"] = "easter", ["2028-4-16"] = "easter", ["2027-5-1"] = "children", ["2027-7-4"] = "summer", ["2027-7-5"] = "none", ["2027-9-19"] = "pirate",
+	["2027-9-20"] = "brew", ["2027-10-31"] = "hallow", ["2027-11-1"] = "none", ["2027-11-25"] = "harvest", ["2026-11-26"] = "harvest",
+	["2027-12-15"] = "none", ["2027-12-25"] = "winter", ["2027-12-31"] = "newyear" }) do
+	local y, m, d = day:match("(%d+)-(%d+)-(%d+)")
+	local got = ns.HolidayOn(tonumber(y), tonumber(m), tonumber(d)) or "none"
+	check(got == want, day .. " should be " .. want .. " but is " .. got)
+end
+do
+	local y, m, d = 2027, 2, 20
+	date = function(f, t) return os.date(f, t or os.time({ year = y, month = m, day = d, hour = 12 })) end
+	login({ enabled = true, welcomed = true, tipsSeen = true, speed = { high = 60, low = 90, tuned = 70, beauty = 80 } }) run(40)
+	check(ns.db.wore == "lunar", "no costume during Chinese New Year")
+	local animal = false
+	for _ = 1, 20 do animal = animal or ns.Line("party", "Tester"):find("Year of the Goat, Tester") end
+	check(animal, "2027 is the Year of the Goat")
+	local said
+	d = 21 run(40)
+	check(ns.Line("party", "Tester") == nil, "the costume stayed on after midnight of the last day")
+	login(PrettyFastDB)
+	local say = ns.Say
+	 ns.Say = function(what, ...) if what == "over" then said = true end return say(what, ...) end run(40)
+	check(said and not ns.db.wore, "he did not say that the holiday is over")
+	for _ = 1, 11 do
+		slash("costume")
+		for _ = 1, 12 do local line = ns.Line("party", "Tester") check(line and not line:find("[%%{]") and #line < 90, "holiday line: " .. tostring(line)) check(ns.Line("poke"), "no poke") end
+	end
+	slash("costume")
+	check(ns.Line("party", "Tester") == nil, "the last costume did not come off")
+	date = os.date
+	for line in io.lines(ROOT .. "Zippy.lua") do
+		local sheet = line:match('sheet = "(%w+)"')
+		if sheet then local f = io.open(ROOT .. "Textures/" .. sheet .. ".tga", "rb") check(f, "no picture for " .. sheet) if f then f:close() end end
+	end
 end
 
 -- Another graphics addon.

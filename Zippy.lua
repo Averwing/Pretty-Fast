@@ -55,13 +55,13 @@ local LINES = {
 	overlay = { "Not the graphics, not your addons. Maybe an overlay? Try the check in Reports.",
 		"Something outside the game may be slowing us down, like an overlay. There's a check in Reports." },
 	measure = { "Measuring! Stand still.", "Hold still, counting frames!" },
-	party = { "Party hat ON. Happy holidays, %s!", "It's a holiday, %s! I dressed up." },
+	over = { "Costume's back in the box. Same time next year!", "Holiday's over. Just me and my goggles again!" },
 	poke = { "Hey! That tickles.", "Eighty flaps a second. You?", "Do these goggles make me look fast?",
 		"Hummingbirds can fly backwards. Just saying.", "I once raced a gryphon. He still won't talk about it.",
 		"Got any nectar?" },
 }
 
-local faces, last = {}, {}
+local faces, everyone, last = {}, {}, {}
 
 function ns.Pose(face, name)
 	local pose = POSE[name]
@@ -72,28 +72,124 @@ function ns.Pose(face, name)
 end
 
 -- A mood of the moment, over the usual one.
-local feeling, feelTill, hat = nil, 0, false
+local feeling, feelTill = nil, 0
 function ns.Feel(name, seconds) feeling, feelTill = name, GetTime() + seconds end
 
--- Holidays that fall on the same days every year (month * 100 + day).
-local HOLIDAYS = { { 1216, 1231 }, { 101, 102 }, { 208, 214 }, { 501, 507 }, { 621, 704 }, { 920, 1005 }, { 1018, 1031 } }
-function ns.IsHoliday()
-	local today = tonumber(date("%m%d"))
-	for _, h in ipairs(HOLIDAYS) do if today >= h[1] and today <= h[2] then return true end end
-	return false
+-- Holidays: what he wears (a sheet in Textures, drawn by art/costumes.py) and what he says. hello gets the player's name.
+local HOLIDAYS = {
+	newyear = { name = "New Year", sheet = "ZippyHat",
+		hello = { "Happy New Year, %s! Party hat ON.", "New year, same goggles. Happy New Year, %s!" },
+		poke = { "My resolution? More FPS.", "Eighty flaps a second, all year long!", "3... 2... 1... SPARKLE!" } },
+	winter = { name = "Winter Veil", sheet = "ZippySanta",
+		hello = { "Happy holidays, %s! Like my hat?", "Merry Winter Veil, %s! I wrapped your FPS." },
+		poke = { "Reindeer? Please. I do eighty flaps a second.", "I asked for nectar. And a graphics card.", "Ho ho hummm!" } },
+	lunar = { name = "Chinese New Year", sheet = "ZippyLantern",
+		hello = { "Happy Chinese New Year, %s!", "Happy Year of the {animal}, %s!", "Good luck and good FPS this year, %s!" },
+		poke = { "Lanterns lit! I checked every one.", "Fireworks! I kept the particles pretty.", "A red envelope? For me? Is there nectar in it?" } },
+	love = { name = "Valentine's Day", sheet = "ZippyHearts",
+		hello = { "Happy Valentine's, %s! My heart's going eighty a second.", "Love is in the air, %s! So am I." },
+		poke = { "Roses are red, my feathers are teal...", "I love you almost as much as nectar.", "These hearts? They bounce. Watch!" } },
+	easter = { name = "Easter", sheet = "ZippyBunny",
+		hello = { "Happy Easter, %s! Yes, these are my real ears.", "Egg hunt, %s? I turned the grass up. Sorry!" },
+		poke = { "Hop hop! I mean, flap flap.", "I found three eggs. None were mine.", "Chocolate nectar. Think about it." } },
+	children = { name = "Children's Week", sheet = "ZippyBeanie",
+		hello = { "It's Children's Week, %s! Look, a spare propeller!", "Hi %s! Best hat of the year. It SPINS." },
+		poke = { "Propeller AND wings. Unfair, really.", "Are we there yet? Are we there yet?", "Race you to the ice cream!" } },
+	summer = { name = "Midsummer", sheet = "ZippyFlowers",
+		hello = { "Happy Midsummer, %s! I'm wearing lunch.", "Long days, warm fires. Happy Midsummer, %s!" },
+		poke = { "Careful, my hat is a little bit on fire.", "Flowers on my head. A snack for later.", "Sunshine at maximum!" } },
+	pirate = { name = "Pirates' Day", sheet = "ZippyPirate",
+		hello = { "Ahoy, %s! Captain Zippy at yer service.", "Arrr, %s! Hoist the frames!" },
+		poke = { "A parrot? I be a HUMMINGBIRD, ye scallywag!", "Thar she flaps!", "X marks the nectar. Arrr." } },
+	brew = { name = "Brewfest", sheet = "ZippyBrewer",
+		hello = { "Happy Brewfest, %s! Nectar's on me.", "Cheers, %s! The tall glass is mine." },
+		poke = { "One nectar, extra foam!", "I don't wobble. That's how I always fly.", "Do I look good in a feather that isn't mine?" } },
+	hallow = { name = "Hallow's End", sheet = "ZippyWitch",
+		hello = { "Happy Hallow's End, %s! Boo! Did I get you?", "Trick or treat, %s? I pick nectar." },
+		poke = { "Who needs a broom? I've got wings.", "Low FPS. Now THAT'S scary.", "Double, double, flap and bubble!" } },
+	harvest = { name = "Pilgrim's Bounty", sheet = "ZippyHarvest",
+		hello = { "Happy Pilgrim's Bounty, %s! Save me a seat.", "I'm thankful for you, %s. And for grass." },
+		poke = { "I'm a hummingbird, not a turkey. Just making sure.", "Pass the nectar, please!", "I ate so much I'm down to sixty flaps." } },
+}
+local ORDER = { "newyear", "winter", "lunar", "love", "easter", "children", "summer", "pirate", "brew", "hallow", "harvest" }
+
+-- Chinese New Year follows the moon, so its first day is listed (month * 100 + day). Add years here.
+local LUNAR = { [2027] = 206, [2028] = 126, [2029] = 213, [2030] = 203, [2031] = 123, [2032] = 211, [2033] = 131, [2034] = 219, [2035] = 208,
+	[2036] = 128, [2037] = 215, [2038] = 204, [2039] = 124, [2040] = 212 }
+local ANIMALS = { "Rat", "Ox", "Tiger", "Rabbit", "Dragon", "Snake", "Horse", "Goat", "Monkey", "Rooster", "Dog", "Pig" }
+
+local function dayOfYear(y, m, d) return tonumber(date("%j", time({ year = y, month = m, day = d, hour = 12 }))) end
+local function easterDay(y)
+	local a, b, c = y % 19, math.floor(y / 100), y % 100
+	local h = (19 * a + b - math.floor(b / 4) - math.floor((b - math.floor((b + 8) / 25) + 1) / 3) + 15) % 30
+	local l = (32 + 2 * (b % 4) + 2 * math.floor(c / 4) - h - c % 4) % 7
+	local n = h + l - 7 * math.floor((a + 11 * h + 22 * l) / 451) + 114
+	return dayOfYear(y, math.floor(n / 31), n % 31 + 1)
+end
+
+-- Which holiday a day belongs to, or nil. Where two meet, the first one here wins.
+function ns.HolidayOn(y, m, d)
+	local md, day = m * 100 + d, dayOfYear(y, m, d)
+	if md >= 1231 or md == 101 then return "newyear" end
+	if md >= 1216 or md == 102 then return "winter" end
+	if md == 214 then return "love" end
+	local moon = LUNAR[y] and dayOfYear(y, math.floor(LUNAR[y] / 100), LUNAR[y] % 100)
+	if moon and day >= moon - 1 and day <= moon + 14 then return "lunar" end       -- from the eve to the Lantern Festival
+	if md >= 208 and md <= 213 then return "love" end
+	local egg = easterDay(y)
+	if day >= egg - 2 and day <= egg + 7 then return "easter" end
+	if md >= 501 and md <= 507 then return "children" end
+	if md >= 621 and md <= 704 then return "summer" end
+	if md == 919 then return "pirate" end
+	if md >= 920 and md <= 1005 then return "brew" end
+	if md >= 1018 and md <= 1031 then return "hallow" end
+	if m == 11 then
+		-- The fourth Thursday of November, from the Monday before to the Sunday after.
+		local first = tonumber(date("%w", time({ year = y, month = 11, day = 1, hour = 12 })))
+		local thursday = 22 + (4 - first) % 7
+		if d >= thursday - 3 and d <= thursday + 3 then return "harvest" end
+	end
+end
+function ns.IsHoliday() return ns.HolidayOn(tonumber(date("%Y")), tonumber(date("%m")), tonumber(date("%d"))) end
+
+-- What he wears now: a look ahead with /pf costume, or today's holiday. Checked now and then, so it also changes at midnight.
+local trying, wearing, lookAt = nil, nil, 0
+local function costume()
+	if trying then return trying ~= "none" and trying or nil end
+	if GetTime() >= lookAt then lookAt, wearing = GetTime() + 30, ns.IsHoliday() end
+	return wearing
+end
+
+local function dress(face)
+	local sheet = costume() and HOLIDAYS[costume()].sheet or "Zippy"
+	if face.sheet == sheet then return end
+	face.sheet = sheet
+	face:SetTexture("Interface\\AddOns\\PrettyFast\\Textures\\" .. sheet)
 end
 
 -- own: this one does not follow the addon's mood.
 function ns.Face(parent, size, own)
 	local face = parent:CreateTexture(nil, "ARTWORK")
-	hat = ns.IsHoliday()
-	face:SetTexture("Interface\\AddOns\\PrettyFast\\Textures\\" .. (hat and "ZippyHat" or "Zippy"))
+	dress(face)
 	face:SetSize(size, size)
+	everyone[#everyone + 1] = face
 	if not own then faces[#faces + 1] = face end
 	return face
 end
 
+-- /pf costume: the next one each time, to see them all. After the last one it is back to today's own look.
+function ns.TryCostume()
+	local at = 0
+	for i, key in ipairs(ORDER) do if key == trying then at = i end end
+	trying = ORDER[at + 1]
+	ns.ShowMood()
+	if not trying then return ns.Print("that was the last costume. Zippy is back to today's look.") end
+	ns.Print(HOLIDAYS[trying].name .. string.format(" (%d of %d). Type |cffffff00/pf costume|r for the next one.", at + 1, #ORDER))
+	ns.Say("party", (UnitName("player")), true)
+end
+
 function ns.ShowMood()
+	for _, face in ipairs(everyone) do dress(face) end
 	local mood = MOOD[E.status]
 	-- Nothing to do at maximum, so he lands: standing for a while, then sitting.
 	if E.status == "max" then mood = GetTime() % 40 < 20 and "stand" or "sit" end
@@ -110,15 +206,19 @@ end
 
 -- Picks a line for the moment, never the same one twice in a row.
 function ns.Line(what, value)
-	local set = LINES[what]
+	local set, holiday = LINES[what], costume() and HOLIDAYS[costume()]
+	if what == "party" then set = holiday and holiday.hello
+	elseif what == "poke" and holiday and math.random(2) == 1 then what, set = "holidayPoke", holiday.poke end
 	if not set then return end
 	local i = math.random(#set)
 	if i == last[what] then i = i % #set + 1 end
 	last[what] = i
-	return value and set[i]:format(value) or set[i]
+	local line = set[i]:gsub("{animal}", ANIMALS[(tonumber(date("%Y")) - 4) % 12 + 1])
+	return value and line:format(value) or line
 end
 
 function ns.Greeting()
+	if costume() and math.random(2) == 1 then return ns.Line("party", (UnitName("player"))) end
 	local hour = tonumber(date("%H"))
 	local part = (hour < 5 or hour >= 22) and "night" or hour < 12 and "morning" or hour < 17 and "afternoon" or "evening"
 	return ns.Line(part, (UnitName("player")))

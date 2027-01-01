@@ -631,7 +631,13 @@ function on.PLAYER_ENTERING_WORLD()
 	if not ready then ns.LightOff() ready = true end
 	C_Timer.After(12, function()
 		weather()
-		if ns.IsHoliday() and E.running and ns.db.partied ~= date("%Y%m%d") then
+		local holiday = ns.IsHoliday()
+		local over = not holiday and ns.db.wore
+		ns.db.wore = holiday
+		if over and E.running then
+			ns.Say("over")
+			C_Timer.After(10, visit)
+		elseif holiday and E.running and ns.db.partied ~= date("%Y%m%d") then
 			ns.db.partied = date("%Y%m%d")
 			ns.Say("party", (UnitName("player")))
 			C_Timer.After(10, visit)

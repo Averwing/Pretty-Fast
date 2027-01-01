@@ -1,5 +1,12 @@
 # Pretty Fast - Changelog
 
+## v1.1.0
+
+**Release name:** Pretty Fast v1.1.0
+
+- New: Zippy dresses up for eleven holidays, each with its own costume and its own things to say: New Year, Winter Veil, Chinese New Year, Valentine's Day, Easter, Children's Week, Midsummer, Pirates' Day, Brewfest, Hallow's End and Pilgrim's Bounty. When the holiday ends, he goes back to normal by himself.
+- New: /pf costume tries the costumes on, one after another.
+
 ## v1.0.9
 
 **Release name:** Pretty Fast v1.0.9

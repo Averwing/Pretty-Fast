@@ -722,6 +722,7 @@ local COMMANDS = {
 	{ "/pf tidy", "Clear unused addon memory" }, { "/pf photo", "Everything at maximum for 30 seconds" },
 	{ "/pf stream", "Streaming mode on or off" }, { "/pf addons", "Addons that slowed you down" }, { "/pf report", "Your last fights" },
 	{ "/pf overlay", "Check what your overlays cost" }, { "/pf welcome", "Meet Zippy again and see how it all works" },
+	{ "/pf costume", "Try on Zippy's holiday costumes" },
 	{ "/pf uninstall", "Put your settings back and switch the addon off" },
 }
 
@@ -802,6 +803,8 @@ SlashCmdList.PRETTYFAST = function(msg)
 		for _, line in ipairs(COMMANDS) do print("  |cffffd66b" .. line[1] .. "|r  " .. line[2]) end
 	elseif msg == "tidy" then
 		ns.Tidy()
+	elseif msg == "costume" then
+		ns.TryCostume()
 	elseif msg == "photo" then
 		ns.Photo()
 	elseif msg == "overlay" then
