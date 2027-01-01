@@ -4,6 +4,7 @@ For World of Warcraft: Forever (1.60.1). Max graphics when you can. Max FPS when
 
 ## Use
 - `/pf` (or `/prettyfast`) opens the window. So does the minimap button.
+- `/pf turbo` is for older computers: as low as it takes, and everything back that fits. Zippy turns it on by himself when the speed test is very slow.
 - `/pf help` lists all commands in chat. They are also under Esc > Options > AddOns > Pretty Fast.
 - `/pf 90` sets the FPS target. `/pf test` finds the best look that holds your target. `/pf auto` also picks the target for you.
 - `/pf photo` turns everything to maximum for 30 seconds. `/pf addons` shows the addons that slowed you down. `/pf report` shows your last fights. `/pf overlay` measures what your overlays cost.

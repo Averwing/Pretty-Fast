@@ -80,7 +80,10 @@ local function usable(s)
 	return not (s.scale and read("DynamicRenderScale") == 1)
 end
 
+local function turbo() return db.look == "turbo" end
+
 local function limit()
+	if turbo() then return 99 end      -- an old computer needs all of it everywhere
 	local wanted = db.pretty[E.kind] and "beauty" or db.look
 	for _, look in ipairs(ns.LOOKS) do if look.key == wanted then return look.limit end end
 	return 26
@@ -216,7 +219,7 @@ local FREE = .004
 local function pickDown(need, spare, most)
 	local list, total, depth = {}, 1, {}
 	local top = min(limit(), most or 99)
-	while #list < 24 and total < 1 + need do
+	while #list < (turbo() and 60 or 24) and total < 1 + need do
 		local best, bestStep, bestScore
 		for _, s in ipairs(ns.LADDER) do
 			if usable(s) then
@@ -454,7 +457,7 @@ local function pushWorld(now, target)
 	if not calm then return end
 	local goal, spare = goalFor(calm, target), spareRoom()
 	-- Extra grass goes before the last bits of everything else, as soon as normal grass is complete.
-	local full = db.push and goal >= 60 and E.lush < LUSHEST and db.ceiling ~= "mine"
+	local full = db.push and not turbo() and goal >= 60 and E.lush < LUSHEST and db.ceiling ~= "mine"
 	for key in pairs(GRASS) do if (E.depth[key] or 0) > 0 then full = false end end
 	local top = E.place and db.lushTop[E.place]
 	local level = E.lush + 1
@@ -501,13 +504,13 @@ local function decideSteady(now, target)
 	if median(10) and not InCombatLockdown() then calmFps = calmFps and calmFps * .97 + median(10) * .03 or median(10) end
 	if fps >= target * LOW then slump = nil return end
 	slump = slump or now
-	if now - slump < SLUMP or now < (E.nextDrop or 0) then return end
-	if E.noGain or (E.drops or 0) >= VISIT then
+	if now - slump < (turbo() and 5 or SLUMP) or now < (E.nextDrop or 0) then return end
+	if E.noGain or (E.drops or 0) >= (turbo() and 4 or VISIT) then
 		E.status = E.noGain and "limit" or "floor"
 		return
 	end
 	-- Only what is hard to see. A crowded city is mostly processor work, so big cuts would not bring FPS anyway.
-	local list, guess = pickDown(target * 1.05 * spareRoom() / fps - 1, nil, 12)
+	local list, guess = pickDown(target * 1.05 * spareRoom() / fps - 1, nil, not turbo() and 12 or nil)
 	if #list == 0 then E.noGain = true return end
 	E.drops, E.nextDrop, slump = (E.drops or 0) + 1, now + 60, nil
 	if E.place then db.hold[E.place] = 4 end      -- do not try more here again for the next few visits
@@ -1014,8 +1017,10 @@ function E.Beauty()
 			local d = E.depth[s.key] or 0
 			if valueAt(s, d) >= ceilingOf(s) then d = 0 end
 			for i, step in ipairs(s.steps) do
-				all = all + step[2]
-				if i <= d then lost = lost + step[2] end
+				if step[2] <= ns.TURBO or turbo() then
+					all = all + step[2]
+					if i <= d then lost = lost + step[2] end
+				end
 			end
 		end
 	end
@@ -1050,6 +1055,18 @@ function E.Card()
 		if not best or best.isLowPower and not card.isLowPower then best = card end
 	end
 	return best and best.name
+end
+
+-- Laptops often have two graphics cards. Returns the strong one when the game may be running on the weak one,
+-- and whether that is certain.
+function E.StrongCard()
+	local ok, list = pcall(function() return C_VideoOptions.GetGxAdapterInfo() end)
+	if not ok or type(list) ~= "table" then return end
+	local wanted, strong, weak = GetCVar("GxAdapter") or "", nil, nil
+	for _, card in ipairs(list) do
+		if card.isLowPower then weak = card.name else strong = card.name end
+	end
+	if strong and weak and wanted ~= strong then return strong, wanted == weak end
 end
 
 local function floorOf(s)
@@ -1133,13 +1150,17 @@ local function finishTest(t)
 	local fps = t.base
 	E.test, E.forceMax = nil, nil
 	uncap()
-	db.speed = { card = E.Card(), high = floor(t.high + .5), low = floor(t.low + .5), tuned = floor(fps + .5), capped = t.capped, target = db.target, beauty = E.Beauty() }
+	db.speed = { card = E.Card(), high = floor(t.high + .5), low = floor(t.low + .5), tuned = floor(fps + .5), capped = t.capped, target = db.target, beauty = E.Beauty(), bound = t.bound, turbo = t.turbo }
 	E.tooMuch, E.noGain, E.drops, slump, calmFps = {}, t.low < E.Target() * LOW or nil, nil, nil, nil
 	resetPace()
 	clear()
 	remember()
 	if ns.TestDone then ns.TestDone() end
 end
+
+-- Something outside the game holds FPS at a fixed number: that is not a slow computer.
+local function weak(high, low) return low < 35 or low < 45 and high < 25 end
+local function limited(fps, wobble) return fps >= 25 and wobble < 1.015 end
 
 -- First everything up, then everything down, then each group up on its own. What costs nothing or still fits the
 -- target stays up, the rest stays down. The end of the test is the look for this place.
@@ -1158,23 +1179,35 @@ function E.TestTick(now, fps)
 		E.EndTest()
 		return done(result)
 	end
+	local wobble = t.list[#t.list] / max(t.list[1], 1)
 	t.at, t.list = nil, {}
 	if t.phase == "high" then
 		t.high, t.phase = result, "low"
 		for _, s in ipairs(ns.LADDER) do E.depth[s.key] = floorOf(s) want(s) end
 		return
 	elseif t.phase == "low" then
+		-- Still slow with everything eased down: an older computer. Measure once more with Turbo, and keep that.
+		if weak(t.high, result) and not turbo() and not db.turboAsked and not limited(result, wobble) then
+			db.look, db.turboAsked, t.turbo = "turbo", true, true
+			for _, s in ipairs(ns.LADDER) do E.depth[s.key] = floorOf(s) want(s) end
+			return
+		end
 		t.low, t.base = max(t.high, result), max(t.high, result)
 		t.capped = result < t.high * 1.04
 		if db.autoTarget then
 			if t.capped and read("vsync") == 1 then db.target = max(30, min(144, floor(t.high + .5)))     -- the monitor's own limit
-			else db.target = max(30, min(144, floor(t.low * .8 / 5) * 5)) end
+			-- An old computer gets smooth first. What is left goes into the picture, not into more FPS.
+			else db.target = max(30, min(turbo() and 45 or 144, floor(t.low * .8 / 5) * 5)) end
 		end
 		t.phase, t.group, t.try = "groups", 1, 0
 		return setGroup(ns.GROUPS[1], 0)
 	end
 	local group, target = ns.GROUPS[t.group], E.Target() * 1.05
-	if t.try == 0 then price(group, max(0, t.base / result - 1)) end
+	if t.try == 0 then
+		price(group, max(0, t.base / result - 1))
+		-- More pixels are work for the graphics card alone. When they cost next to nothing, the processor is the limit.
+		if group[2] == "RenderScale" and usable(ns.byKey.RenderScale) then t.bound = t.base / result - 1 > .2 and "card" or "processor" end
+	end
 	-- Free (within what a busy street does by itself), or still above target with some air.
 	if result >= t.base * .97 and result >= t.low * .92 or result >= target then
 		t.base = result
@@ -1230,6 +1263,8 @@ function on.ADDON_LOADED(name)
 	if db.version ~= 2 then
 		db.version, db.gain, db.places, db.bosses, db.last, db.speed, db.tries, db.named = 2, {}, {}, {}, {}, nil, nil, nil
 	end
+	-- Measured slow before there was Turbo: test again, so it can switch over.
+	if db.speed and not db.speed.capped and (db.speed.low or 0) >= 4 and weak(db.speed.high or 99, db.speed.low or 99) and db.look ~= "turbo" and not db.turboAsked then db.speed, db.tries = nil, nil end
 	ns.byKey = {}
 	for _, s in ipairs(ns.LADDER) do ns.byKey[s.key] = s end
 	if ns.BuildUI then ns.BuildUI() end

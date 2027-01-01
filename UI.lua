@@ -53,6 +53,15 @@ function ns.TestDone()
 	else progress.Finish(line, string.format("%d FPS at %d%% graphics. Target: %d.", t.tuned, t.beauty, E.Target())) end
 	ns.Print(string.format("%s: %d FPS with everything at maximum, %d eased down. Tuned for this spot: %d FPS at %d%% graphics.",
 		t.card or "This computer", t.high, t.low, t.tuned, t.beauty))
+	if t.turbo then ns.Print("this looks like an older computer, so I switched to |cffffff00Turbo|r: it goes lower than usual and gives back what fits. Change it in /pf under \"When FPS drops\", or type /pf turbo.") end
+	local strong, sure = E.StrongCard()
+	if strong and (sure or t.high < 30) then
+		ns.Print(string.format(sure and "important: the game runs on your weaker graphics card. Pick |cffffff00%s|r in the game's Options, under Graphics, Graphics Card."
+			or "this computer has two graphics cards. In the game's Options, under Graphics, Graphics Card, pick |cffffff00%s|r to be sure the game uses it.", strong))
+	end
+	if t.high >= 30 then return end
+	if t.bound == "processor" then ns.Print("your processor is the limit here, not the graphics card. Turning off addons you don't need helps most: /pf addons shows which.")
+	elseif t.bound == "card" then ns.Print("your graphics card is the limit here. Lowering Texture Resolution in the game's own Options can help too. I leave that one alone.") end
 end
 
 local function choose(buttons, key)
@@ -128,8 +137,8 @@ local function buildWindow()
 	})
 	window.looks = {}
 	for i, look in ipairs(ns.LOOKS) do
-		window.looks[look.key] = ns.Button(p, 124, 26 + (i - 1) * 132, -341, look.name, function()
-			db.look = look.key
+		window.looks[look.key] = ns.Button(p, 91, 26 + (i - 1) * 99, -341, look.name, function()
+			db.look, db.turboAsked = look.key, true
 			E.Refresh()
 			ns.Say(look.key)
 			ns.UpdateUI()
@@ -719,7 +728,7 @@ local COMMANDS = {
 	{ "/pf", "Open the window" }, { "/pf help", "Show this list in chat" }, { "/pf 90", "Set the FPS target, 20 to 240" },
 	{ "/pf test", "Measure this computer again" }, { "/pf light", "Light up the dark place you are in, or stop" },
 	{ "/pf light 1", "How bright, 1 to 5" }, { "/pf path", "Teach Zippy a dark path: type it, walk, type it again" },
-	{ "/pf tidy", "Clear unused addon memory" }, { "/pf photo", "Everything at maximum for 30 seconds" },
+	{ "/pf tidy", "Clear unused addon memory" }, { "/pf turbo", "For older computers: as low as it takes, on or off" }, { "/pf photo", "Everything at maximum for 30 seconds" },
 	{ "/pf stream", "Streaming mode on or off" }, { "/pf addons", "Addons that slowed you down" }, { "/pf report", "Your last fights" },
 	{ "/pf overlay", "Check what your overlays cost" }, { "/pf welcome", "Meet Zippy again and see how it all works" },
 	{ "/pf costume", "Try on Zippy's holiday costumes" },
@@ -750,8 +759,8 @@ local function buildOptionsPage()
 	end, "Turning it off puts back the settings you had before.")
 	ns.Text(page, 20, ns.GOLD, 20, -206, "Commands", true)
 	for i, line in ipairs(COMMANDS) do
-		ns.Text(page, 14, ns.GOLD, 24, -234 - (i - 1) * 21, line[1])
-		ns.Text(page, 14, ns.CREAM, 170, -234 - (i - 1) * 21, line[2])
+		ns.Text(page, 14, ns.GOLD, 24, -234 - (i - 1) * 20, line[1])
+		ns.Text(page, 14, ns.CREAM, 170, -234 - (i - 1) * 20, line[2])
 	end
 	function page.Refresh()
 		page.toggle:Label(E.status == "waiting" and "Other addons" or db.enabled and "Turn off" or "Turn on")
@@ -801,6 +810,12 @@ SlashCmdList.PRETTYFAST = function(msg)
 	elseif msg == "help" or msg == "commands" or msg == "?" then
 		ns.Print("here is everything I listen to:")
 		for _, line in ipairs(COMMANDS) do print("  |cffffd66b" .. line[1] .. "|r  " .. line[2]) end
+	elseif msg == "turbo" then
+		db.look, db.turboAsked = db.look == "turbo" and "balanced" or "turbo", true
+		E.Refresh()
+		ns.Print(db.look == "turbo" and "Turbo is on: as low as it takes, and everything back that fits. Type /pf test to fit it to this computer." or "Turbo is off. Back to Balanced.")
+		ns.Say(db.look)
+		ns.UpdateUI()
 	elseif msg == "tidy" then
 		ns.Tidy()
 	elseif msg == "costume" then

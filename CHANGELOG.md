@@ -1,5 +1,14 @@
 # Pretty Fast - Changelog
 
+## v1.1.1
+
+**Release name:** Pretty Fast v1.1.1
+
+- New: Turbo, for older computers and laptops. It goes much lower than FPS first, down to half the sharpness, and still gives back everything your computer can carry. Text and buttons stay sharp.
+- Zippy turns Turbo on by himself when the speed test is very slow even with everything eased down. If yours was, he tests once more. You can switch back any time in /pf, or with /pf turbo.
+- On a slow computer, the speed test now tells you what holds you back: the graphics card, or the processor and your addons. On laptops with two graphics cards, he tells you which one to pick.
+- Nothing changes for faster computers.
+
 ## v1.1.0
 
 **Release name:** Pretty Fast v1.1.0

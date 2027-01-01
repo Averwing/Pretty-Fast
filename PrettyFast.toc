@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Pretty Fast: Auto FPS & Graphics
 ## Notes: Max graphics when you can. Max FPS when you can't.
-## Version: 1.1.0
+## Version: 1.1.1
 ## X-Curse-Project-ID: 1917004
 ## SavedVariables: PrettyFastDB
 ## IconTexture: Interface\AddOns\PrettyFast\Textures\Icon

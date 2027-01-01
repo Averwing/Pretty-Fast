@@ -15,6 +15,7 @@ local LINES = {
 	targetLow = { "%d? More time to admire the grass!", "%d, nice and easy. Pretty comes first." },
 	beauty = { "Beauty! A bird after my own heart.", "I'll barely touch a thing. Promise." },
 	balanced = { "Balanced! Pretty AND fast. That's my whole name.", "A bit of both. Good taste." },
+	turbo = { "Turbo! Every feather tucked in.", "Old computer? I like a challenge!" },
 	fps = { "FPS first! Hold on to your feathers.", "Speed mode. Sorry, grass." },
 	max = { "Everything to maximum! Look at that grass!", "Full sparkle. Every last leaf." },
 	mine = { "Your settings, your rules.", "Back to how you like it." },
